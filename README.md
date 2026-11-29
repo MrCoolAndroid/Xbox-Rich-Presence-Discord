@@ -70,6 +70,7 @@ If you're not seeing any image while playing your game or you need help with any
 | Game Title | Link | Status |
 | --- | --- | --- |
 | Coral Island | [Image link](https://image.api.playstation.com/vulcan/ap/rnd/202310/3018/578c25e83d7fe754a625ae6910d84e4ce12d420f9771beb1.png) | ✔ |
+| Avatar: Frontiers of Pandora | [Image link](https://i.imgur.com/mV4acih.jpeg) | ✔ |
 | DRAGON BALL: Sparking! ZERO | [Image link](https://media.vandal.net/m/13/136622/dragon-ball-sparking-zero-2024101110434740_1.jpg) | ✔ |
 | Test Drive Unlimited | [Image link](https://assets-prd.ignimgs.com/2023/12/23/tdu1-1703350705146.jpg) | ✔ |
 | Test Drive Unlimited 2 | [Image link](https://cdn2.steamgriddb.com/grid/9ed3fca2a9d9d1ddc50efedc993d14ae.jpg) | ✔ |
@@ -419,6 +420,14 @@ If you're not seeing any image while playing your game or you need help with any
 | Saints Row IV | [Image link](https://i.ebayimg.com/images/g/EW4AAOSwj51jNWUe/s-l1600.jpg) | ✔ |
 | Saints Row IV: Re-Elected | [Image link](https://image.api.playstation.com/cdn/UP2047/CUSA01164_00/nhM6vndQ0hzEwA6FKh99Kjq9ILNaQ8tm.png) | ✔ |
 | Saints Row: Gat out of Hell | [Image link](https://assets-prd.ignimgs.com/2022/01/07/saints-row-iv-gat-out-of-hell-button-1641598025730.jpg) | ✔ |
+| METRO 2033 Redux (XBOX One) | [Image link](https://cdn2.steamgriddb.com/grid/7402ff161b0a02dac38cf6bd80a93f4a.jpg) | ✔ |
+| METRO 2033 Redux | [Image link](https://cdn2.steamgriddb.com/grid/7402ff161b0a02dac38cf6bd80a93f4a.jpg) | ✔ |
+| Metro 2033 | [Image link](https://cdn2.steamgriddb.com/grid/fd6c410fe151ccb2800af508f8057a36.jpg) | ✔ |
+| METRO Last Light Redux (XBOX One) | [Image link](https://cdn2.steamgriddb.com/grid/98409650a61cb015aff8e4e7abae140a.jpg) | ✔ |
+| Metro Last Light Redux | [Image link](https://cdn2.steamgriddb.com/grid/98409650a61cb015aff8e4e7abae140a.jpg) | ✔ |
+| Metro: Last Light | [Image link](https://cdn2.steamgriddb.com/grid/f60356af2e52e8399641513fdb6c08c0.png) | ✔ |
+| METRO Exodus | [Image link](https://cdn2.steamgriddb.com/grid/dcc6eb2145ef8a8f576cb97b62e79359.png) | ✔ |
+| METRO 2039 | [Image link](https://cdn2.steamgriddb.com/grid/9eb818a4051bc5388c7d4a315cedd8a4.png) | ✔ |
 | ULTRA STREETFIGHTER IV | [Image link](https://image.api.playstation.com/cdn/UP9012/CUSA01846_00/bfVn55KvgbaZp7GKHm6VkNoq6EiHqFjF.png) | ✔ |
 | SUPER STREETFIGHTER IV ARCADE EDITION | [Image link](https://images.stopgame.ru/games/logos/12365/super_street_fighter_4_arcade_edition-square.jpg) | ✔ |
 | STREET FIGHTER IV | [Image link](https://cdn2.steamgriddb.com/file/sgdb-cdn/grid/dd32d86c8120238307307260fe0d81bd.png) | ✔ |
