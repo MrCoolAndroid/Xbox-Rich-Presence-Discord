@@ -1,0 +1,38 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <IsPackable>false</IsPackable>
+    <Nullable>disable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.0" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
+    <PackageReference Include="xunit" Version="2.9.2" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
+  </ItemGroup>
+
+  <!--
+    The tested code is linked from the app instead of referencing the WPF project, so the tests stay a
+    plain net8.0 library and only pull in the helpers that have no UI dependency.
+  -->
+  <ItemGroup>
+    <Compile Include="..\Xbox Discord Presence\Helpers\ApiRequestPolicy.cs" Link="Linked\ApiRequestPolicy.cs" />
+    <Compile Include="..\Xbox Discord Presence\Helpers\BridgeBinary.cs" Link="Linked\BridgeBinary.cs" />
+    <Compile Include="..\Xbox Discord Presence\Helpers\DeviceSelection.cs" Link="Linked\DeviceSelection.cs" />
+    <Compile Include="..\Xbox Discord Presence\Helpers\LocalBridgeProcess.cs" Link="Linked\LocalBridgeProcess.cs" />
+    <Compile Include="..\Xbox Discord Presence\Helpers\XboxApiClient.cs" Link="Linked\XboxApiClient.cs" />
+    <Compile Include="..\Xbox Discord Presence\Helpers\XboxApiResults.cs" Link="Linked\XboxApiResults.cs" />
+    <Compile Include="..\Xbox Discord Presence\Models\Presence.cs" Link="Linked\Presence.cs" />
+    <Compile Include="..\Xbox Discord Presence\Models\Settings.cs" Link="Linked\Settings.cs" />
+    <Compile Include="..\Xbox Discord Presence\Models\SearchAccount.cs" Link="Linked\SearchAccount.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="..\bridge\xbl-bridge.exe" Condition="Exists('..\bridge\xbl-bridge.exe')" Link="xbl-bridge.exe" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

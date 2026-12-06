@@ -119,6 +119,7 @@ namespace Xbox_Discord_Presence.Helpers
                     IconMethod = 0,
                     SGDBAPI = "",
                     QuietMode = false,
+                    TlsBridge = true,
                 };
                 string json = JsonConvert.SerializeObject(defaultSettings, Formatting.Indented);
                 outputFile.WriteLine(json);

@@ -62,4 +62,34 @@
     </None>
   </ItemGroup>
 
+  <!--
+    The loopback bridge is a small Go program: Go's own TLS stack can do TLS 1.3 on Windows 10, where
+    .NET and WinHTTP both end up in Schannel, which cannot. Go 1.21+ is only needed to rebuild it; the
+    released zip already contains xbl-bridge.exe and the app fails safe (direct connection) without it.
+  -->
+  <Target Name="BuildLocalBridge"
+          Condition="'$(OS)' == 'Windows_NT' and Exists('$(MSBuildProjectDirectory)\..\bridge\go.mod')">
+    <Exec Command="go build -trimpath -ldflags &quot;-s -w&quot; -o xbl-bridge.exe ."
+          WorkingDirectory="$(MSBuildProjectDirectory)\..\bridge"
+          ContinueOnError="true" />
+  </Target>
+
+  <!--
+    The release is one file, so the helper travels inside the assembly and is unpacked to %LOCALAPPDATA%
+    on first use. It is still copied next to the output for folder builds.
+  -->
+  <Target Name="EmbedLocalBridge" BeforeTargets="PrepareForBuild" DependsOnTargets="BuildLocalBridge">
+    <ItemGroup Condition="Exists('$(MSBuildProjectDirectory)\..\bridge\xbl-bridge.exe')">
+      <EmbeddedResource Include="$(MSBuildProjectDirectory)\..\bridge\xbl-bridge.exe"
+                        LogicalName="Xbox_Discord_Presence.xbl-bridge.exe" />
+    </ItemGroup>
+  </Target>
+
+  <Target Name="CopyLocalBridge" AfterTargets="Build"
+          Condition="Exists('$(MSBuildProjectDirectory)\..\bridge\xbl-bridge.exe')">
+    <Copy SourceFiles="$(MSBuildProjectDirectory)\..\bridge\xbl-bridge.exe"
+          DestinationFolder="$(OutDir)"
+          SkipUnchangedFiles="true" />
+  </Target>
+
 </Project>

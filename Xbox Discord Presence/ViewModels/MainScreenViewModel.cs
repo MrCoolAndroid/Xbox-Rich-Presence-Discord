@@ -26,6 +26,7 @@ namespace Xbox_Discord_Presence.ViewModels
         private readonly Logger _logger;
         private readonly ThemeStore _themeStore;
         private readonly SettingsHelper _settingsHelper;
+        private readonly XboxApiClient _apiClient;
 
         private string? gamertag;
         public string? Gamertag
@@ -157,7 +158,7 @@ namespace Xbox_Discord_Presence.ViewModels
         public RelayCommand OnTextChanged { get; set; }
         private bool IsLoading { get; set; }
 
-        public MainScreenViewModel(NavigationStore navigationStore, DialogStore dialogStore, UserStore userStore, DeviceStore deviceStore, Logger logger, ThemeStore themeStore, SettingsHelper settingsHelper)
+        public MainScreenViewModel(NavigationStore navigationStore, DialogStore dialogStore, UserStore userStore, DeviceStore deviceStore, Logger logger, ThemeStore themeStore, SettingsHelper settingsHelper, XboxApiClient apiClient)
         {
             _navigationStore = navigationStore;
             _dialogStore = dialogStore;
@@ -166,6 +167,7 @@ namespace Xbox_Discord_Presence.ViewModels
             _logger = logger;
             _themeStore = themeStore;
             _settingsHelper = settingsHelper;
+            _apiClient = apiClient;
             Gamertag = UserConfiguration.Default.Gamertag;
             APIKey = UserConfiguration.Default.API;
             if (UserConfiguration.Default.UseSettings)
@@ -241,7 +243,7 @@ namespace Xbox_Discord_Presence.ViewModels
                 _settingsHelper.WriteSettings();
             }
             _userStore.User = initialClass;
-            _navigationStore.CurrentViewModel = new PresenceViewModel(_navigationStore, _dialogStore, _userStore, _deviceStore, _logger, _themeStore, _settingsHelper);
+            _navigationStore.CurrentViewModel = new PresenceViewModel(_navigationStore, _dialogStore, _userStore, _deviceStore, _logger, _themeStore, _settingsHelper, _apiClient);
             CanModify = true;
             StartCommand.NotifyCanExecuteChanged();
         }

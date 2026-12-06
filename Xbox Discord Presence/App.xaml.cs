@@ -22,6 +22,7 @@ namespace Xbox_Discord_Presence
     public partial class App : Application
     {
         private readonly Logger mainLogger = new();
+        private XboxApiClient apiClient;
         protected override void OnStartup(StartupEventArgs e)
         {
             DeviceStore deviceStore = new()
@@ -34,7 +35,8 @@ namespace Xbox_Discord_Presence
             UserStore userStore = new();
             CustomDialog customDialog = new();
             SettingsHelper settingsHelper = new(dialogStore, mainLogger);
-            navigationStore.CurrentViewModel = new MainScreenViewModel(navigationStore, dialogStore, userStore, deviceStore, mainLogger, themeStore, settingsHelper);
+            apiClient = new XboxApiClient(() => settingsHelper.Settings.TlsBridge, mainLogger.Debug, settingsHelper.Settings.TlsBridgePath);
+            navigationStore.CurrentViewModel = new MainScreenViewModel(navigationStore, dialogStore, userStore, deviceStore, mainLogger, themeStore, settingsHelper, apiClient);
 
             MainWindowViewModel mainWindowViewModel = new(DialogCoordinator.Instance, navigationStore, dialogStore, deviceStore, customDialog, themeStore, settingsHelper);
 
@@ -85,6 +87,13 @@ namespace Xbox_Discord_Presence
             {
                 MainWindow.Show();
             }
+        }
+
+        protected override void OnExit(ExitEventArgs e)
+        {
+            // Takes the loopback bridge down with the app.
+            apiClient?.Dispose();
+            base.OnExit(e);
         }
 
         private string GenerateRgba(string backgroundColor, decimal backgroundOpacity)

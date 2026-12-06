@@ -37,6 +37,12 @@
                     <CheckBox Margin="0, 5, 0, 5" Controls:VisibilityHelper.IsVisible="{Binding UseSettings}" IsChecked="{Binding OfflineLookup}">
                         <TextBlock TextWrapping="Wrap" FontWeight="Light" Text="Stop presence if/when user goes offline" FontSize="14"/>
                     </CheckBox>
+                    <CheckBox Margin="0, 5, 0, 5" Controls:VisibilityHelper.IsVisible="{Binding UseSettings}" IsChecked="{Binding TlsBridge}">
+                        <TextBlock TextWrapping="Wrap" FontWeight="Light" Text="Use the local bridge when this PC cannot use TLS 1.3" FontSize="14"/>
+                    </CheckBox>
+                    <TextBlock Margin="0, 0, 0, 5" TextWrapping="Wrap" FontWeight="Light" FontSize="12"
+                               Controls:VisibilityHelper.IsVisible="{Binding UseSettings}"
+                               Text="xbl.io now requires TLS 1.3, which Windows 10 does not have. When a connection fails for that reason, Xbox API requests are sent through a small helper on this PC instead. Only api.xbl.io is forwarded."/>
                 </StackPanel>
             </Controls:Flyout>
         </Controls:FlyoutsControl>

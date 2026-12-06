@@ -45,7 +45,10 @@ namespace Xbox_Discord_Presence.ViewModels
         private readonly DeviceStore _deviceStore;
         private readonly ThemeStore _themeStore;
         private readonly SettingsHelper _settingsHelper;
+        private readonly XboxApiClient _apiClient;
         private bool isRunning;
+        private int offlineDeviceWaits;
+        private Exception lastApiFailure;
 
         private string gamertag;
         public string Gamertag
@@ -252,9 +255,10 @@ namespace Xbox_Discord_Presence.ViewModels
         private readonly ILoggerRepository logRepository;
         private readonly Logger mainLogger;
 
-        public PresenceViewModel(NavigationStore navigationStore, DialogStore dialogStore, UserStore userStore, DeviceStore deviceStore, Logger logger, ThemeStore themeStore, SettingsHelper settingsHelper)
+        public PresenceViewModel(NavigationStore navigationStore, DialogStore dialogStore, UserStore userStore, DeviceStore deviceStore, Logger logger, ThemeStore themeStore, SettingsHelper settingsHelper, XboxApiClient apiClient)
         {
             isRunning = false;
+            _apiClient = apiClient;
             GoBack = new RelayCommand(GoBackToMain);
             _navigationStore = navigationStore;
             _dialogStore = dialogStore;
@@ -291,7 +295,7 @@ namespace Xbox_Discord_Presence.ViewModels
         private void GoBackToMain()
         {
             AppStatus = "In Main screen...";
-            _navigationStore.CurrentViewModel = new MainScreenViewModel(_navigationStore, _dialogStore, _userStore, _deviceStore, mainLogger, _themeStore, _settingsHelper);
+            _navigationStore.CurrentViewModel = new MainScreenViewModel(_navigationStore, _dialogStore, _userStore, _deviceStore, mainLogger, _themeStore, _settingsHelper, _apiClient);
         }
 
         private void OnViewChanged(ViewModelBase obj)
@@ -345,6 +349,28 @@ namespace Xbox_Discord_Presence.ViewModels
 
         private async void LoadData(InitialClass message)
         {
+            try
+            {
+                await LoadDataCoreAsync(message);
+            }
+            catch (Exception ex)
+            {
+                // LoadData is async void: an exception escaping it reaches AppDomain.UnhandledException
+                // and terminates the app, so every failure has to end here with a message instead.
+                IsDisposing = true;
+                mainLogger.Fatal("Handled exception occurred! Happened while loading your Xbox data ", ex);
+                AppStatus = "Could not load your Xbox data. Go back and try again";
+                Dialog dialog = new()
+                {
+                    Title = "Error!",
+                    Description = XboxApiResults.DescribeFailure(ex, whileSearching: false)
+                };
+                _dialogStore.ShowDialog(dialog);
+            }
+        }
+
+        private async Task LoadDataCoreAsync(InitialClass message)
+        {
             if (!IsDisposing)
             {
                 if (_userStore.User.Language is null || _userStore.User.Language == "")
@@ -359,8 +385,19 @@ namespace Xbox_Discord_Presence.ViewModels
                     AppStatus = "Searching your Xbox account...";
                     mainLogger.Debug("Searching Xbox Account...");
                     XboxAccountsList = await SearchXboxAccountAsync();
-                    if (XboxAccountsList.Content.ProfileUsers is null)
+                    if (!XboxApiResults.TryGetFirstProfile(XboxAccountsList, out _))
                     {
+                        // A failed search must end here with the reason, never with a null dereference.
+                        Dialog dialog = new()
+                        {
+                            Title = "Error!",
+                            Description = lastApiFailure is null
+                                ? "The Gamertag was not found! Check for any typos"
+                                : XboxApiResults.DescribeFailure(lastApiFailure, whileSearching: true)
+                        };
+                        AppStatus = "Could not search your Xbox account. Go back and try again";
+                        _dialogStore.ShowDialog(dialog);
+                        IsDisposing = true;
                         break;
                     }
                     if (XboxAccountsList.Content.ProfileUsers.Length <= 0)
@@ -381,7 +418,21 @@ namespace Xbox_Discord_Presence.ViewModels
                         AppStatus = "Using " + XboxAccountsList.Content.ProfileUsers[0].Settings[0].Value + " account";
                         mainLogger.Debug("Using " + XboxAccountsList.Content.ProfileUsers[0].Settings[0].Value + " account (The first account on the list)");
                         XboxPresence = await GetPresenceAsync(XboxAccountsList);
-                        Status = XboxPresence.Content.State;
+                        if (!XboxApiResults.TryGetPresenceState(XboxPresence, out string presenceState))
+                        {
+                            Dialog dialog = new()
+                            {
+                                Title = "Error!",
+                                Description = lastApiFailure is null
+                                    ? "Could not read your Xbox presence. Go back and try again"
+                                    : XboxApiResults.DescribeFailure(lastApiFailure, whileSearching: false)
+                            };
+                            AppStatus = "Could not read your Xbox presence. Go back and try again";
+                            _dialogStore.ShowDialog(dialog);
+                            IsDisposing = true;
+                            break;
+                        }
+                        Status = presenceState;
                         AppStatus = "Done getting presence!";
 
                         string userColors = XboxAccountsList.Content.ProfileUsers[0].Settings[5].Value;
@@ -438,7 +489,7 @@ namespace Xbox_Discord_Presence.ViewModels
                         }
                     }
                 }
-                if (XboxAccountsList.Content.ProfileUsers is not null && XboxAccountsList.Content.ProfileUsers.Length >= 1 && !IsDisposing)
+                if (!IsDisposing && XboxApiResults.TryGetFirstProfile(XboxAccountsList, out _))
                 {
                     AppStatus = "Getting gamerpic...";
 
@@ -464,7 +515,7 @@ namespace Xbox_Discord_Presence.ViewModels
                     {
                         try
                         {
-                            foreach (string devices in XboxPresence.Content.Devices.Select(i => i.Type))
+                            foreach (string devices in (XboxPresence?.Content?.Devices ?? Array.Empty<Device>()).Select(i => i.Type))
                             {
                                 Application.Current.Dispatcher.Invoke(delegate
                                 {
@@ -483,34 +534,70 @@ namespace Xbox_Discord_Presence.ViewModels
                             };
                             _dialogStore.ShowDialog(dialog);
                         }
-                        if (_settingsHelper.Settings.QuietMode)
+                        if (!_settingsHelper.Settings.QuietMode)
                         {
-                            if (_deviceStore.Devices.Contains(_settingsHelper.Settings.Device))
+                            if (_deviceStore.Devices.Count == 0)
                             {
-                                LoadDevice(_settingsHelper.Settings.Device);
+                                ShowNoOnlineDevice();
                             }
                             else
                             {
-                                mainLogger.Info("The device specified in the settings.json file was not found online, retrying again until it becomes online...");
-                                AppStatus = "The specified device was not found online, retrying again until it becomes online...";
-                                if (_userStore.User.IsLimitedTo150)
-                                {
-                                    await Task.Delay(30000);
-                                }
-                                else
-                                {
-                                    await Task.Delay(10000);
-                                }
-                                LoadData(_userStore.User);
+                                _deviceStore.RequestDevice();
                             }
                         }
                         else
                         {
-                            _deviceStore.RequestDevice();
+                            switch (DeviceSelection.Decide(_deviceStore.Devices, _settingsHelper.Settings.Device))
+                            {
+                                case DeviceChoice.UseSaved:
+                                    offlineDeviceWaits = 0;
+                                    LoadDevice(_settingsHelper.Settings.Device);
+                                    break;
+                                case DeviceChoice.AskUser:
+                                    // A replaced console or a stale id is not a console that is off: waiting for it
+                                    // to come online can never succeed, so ask which device to use instead.
+                                    offlineDeviceWaits = 0;
+                                    mainLogger.Info("The device " + _settingsHelper.Settings.Device + " is not in your account's device list, asking which device to use");
+                                    AppStatus = "The saved device is not on your account, choose the one to use";
+                                    _deviceStore.RequestDevice();
+                                    break;
+                                default:
+                                    if (offlineDeviceWaits >= DeviceSelection.MaxOfflineRetries)
+                                    {
+                                        mainLogger.Info("No device from the account came online after " + DeviceSelection.MaxOfflineRetries + " checks, stopping the retries");
+                                        ShowNoOnlineDevice();
+                                        break;
+                                    }
+                                    offlineDeviceWaits++;
+                                    mainLogger.Info("The device specified in the settings.json file was not found online, retrying again until it becomes online (" + offlineDeviceWaits + "/" + DeviceSelection.MaxOfflineRetries + ")...");
+                                    AppStatus = "The specified device was not found online, retrying again until it becomes online...";
+                                    if (_userStore.User.IsLimitedTo150)
+                                    {
+                                        await Task.Delay(30000);
+                                    }
+                                    else
+                                    {
+                                        await Task.Delay(10000);
+                                    }
+                                    LoadData(_userStore.User);
+                                    break;
+                            }
                         }
                     }
                 }
             }
+        }
+
+        private void ShowNoOnlineDevice()
+        {
+            // Quiet mode suppresses message dialogs, so the status line has to carry the instruction too.
+            AppStatus = "No device from your account is online. Turn the console on, then go back and try again";
+            Dialog dialog = new()
+            {
+                Title = "No device online",
+                Description = DeviceSelection.DescribeNoOnlineConsole()
+            };
+            _dialogStore.ShowDialog(dialog);
         }
 
         private async void LoadDevice(string obj)
@@ -527,8 +614,7 @@ namespace Xbox_Discord_Presence.ViewModels
             {
                 AppStatus = "Device selected!";
                 mainLogger.Debug("The device " + SelectedDevice + " was selected");
-                _settingsHelper.Settings.Device = SelectedDevice;
-                _settingsHelper.WriteSettings();
+                DeviceSelection.SaveChoice(_settingsHelper.Settings, _settingsHelper.WriteSettings, SelectedDevice);
                 switch (SelectedDevice)
                 {
                     case "XboxOne":
@@ -569,7 +655,14 @@ namespace Xbox_Discord_Presence.ViewModels
             {
                 isRunning = true;
                 XboxPresence = await GetPresenceAsync(XboxAccountsList);
-                Status = XboxPresence.Content.State;
+                if (!XboxApiResults.TryGetPresenceState(XboxPresence, out string loadedPresenceState))
+                {
+                    AppStatus = "Could not read your Xbox presence, trying again...";
+                    mainLogger.Debug("The presence response had no state, trying again...");
+                    await Task.Delay(10000);
+                    continue;
+                }
+                Status = loadedPresenceState;
                 AppStatus = "Done getting presence!";
                 if (Status == "Offline")
                 {
@@ -609,7 +702,7 @@ namespace Xbox_Discord_Presence.ViewModels
                 else
                 {
                     gameCache = GameTitle;
-                    if (XboxPresence.Content.Devices is null || XboxPresence is null)
+                    if (XboxPresence?.Content?.Devices is null)
                     {
                         try
                         {
@@ -1006,79 +1099,67 @@ namespace Xbox_Discord_Presence.ViewModels
         /// Searchs the Xbox account using a gamertag
         /// </summary>  
         /// <returns>The <c>SearchAccount</c> class of the requested account or profile</returns>  
+        /// <summary>
+        /// One place for API reads, so the bridge notice is shown once whichever call first needed it.
+        /// </summary>
+        private async Task<string> GetApiStringAsync(string path, string language = null)
+        {
+            string result = await _apiClient.GetStringAsync(path, APIKey, language);
+            ShowBridgeNotice();
+            return result;
+        }
+
+        private void ShowBridgeNotice()
+        {
+            if (!_apiClient.TakeBridgeNotice())
+            {
+                return;
+            }
+
+            mainLogger.Debug("Told the user that requests are forwarded through the local bridge");
+            AppStatus = "Connected through the local bridge";
+            Dialog dialog = new()
+            {
+                Title = "Using the local bridge",
+                Description = "This PC's Windows cannot use TLS 1.3, which the Xbox API now requires, so the app is forwarding "
+                            + "those requests through a small helper on this computer (" + _apiClient.BridgeAddress + "). "
+                            + "Only Xbox API requests are forwarded, they stay on this PC, and you can turn this off in Settings."
+            };
+            _dialogStore.ShowDialog(dialog);
+        }
+
         private async Task<SearchAccount> SearchXboxAccountAsync()
         {
-            using HttpClient client = new();
-            client.DefaultRequestHeaders.Add("X-Authorization", APIKey);
-            string result = "";
+            string result;
             try
             {
-                result = await client.GetStringAsync("https://api.xbl.io/v2/friends/search?gt=" + Gamertag);
+                result = await GetApiStringAsync("/v2/friends/search?gt=" + Gamertag);
             }
             catch (Exception e)
             {
+                // LoadData reports this once with the full context; returning null keeps the failure out of
+                // the load path instead of handing back an account object with no content to dereference.
                 mainLogger.Fatal("Handled exception occurred! Happened while searching accounts (" + Gamertag + ") ", e);
-                if (e is NullReferenceException)
-                {
-                    Debug.WriteLine(e.Message);
-                }
-                else if (e is HttpRequestException)
-                {
-                    HttpRequestException httpRequestException = (HttpRequestException) e;
-                    if (httpRequestException.StatusCode == System.Net.HttpStatusCode.NotFound)
-                    {
-                        Dialog dialog = new()
-                        {
-                            Title = "Error!",
-                            Description = "The Gamertag was not found! Check for any typos"
-                        };
-                        AppStatus = "Go back and try again";
-                        _dialogStore.ShowDialog(dialog);
-                        mainLogger.Debug("The Xbox account was not found (Account list from searching returned 404)");
-                    }
-                    else
-                    {
-                        Dialog dialog = new()
-                        {
-                            Title = "Error!",
-                            Description = "There was an error while trying to connect to the API! " + e.Message
-                        };
-                        AppStatus = "Go back and try again";
-                        _dialogStore.ShowDialog(dialog);
-                        mainLogger.Fatal("Handled exception occurred! Happened while searching accounts (" + Gamertag + ") ", e);
-                    }
-                }
-                else
-                {
-                    Dialog dialog = new()
-                    {
-                        Title = "Error!",
-                        Description = "There was an error while trying to connect to the API! " + e.Message
-                    };
-                    AppStatus = "Go back and try again";
-                    _dialogStore.ShowDialog(dialog);
-                    mainLogger.Fatal("Handled exception occurred! Happened while searching accounts (" + Gamertag + ") ", e);
-                }
+                lastApiFailure = e;
+                return null;
             }
 
-            if (result == "")
-            {
-                SearchAccount nullAccount = new();
-                return nullAccount;
-            }
-            else if (result.Contains("\"code\":429"))
+            if (result.Contains("\"code\":429"))
             {
                 AppStatus = "Too many requests, waiting a bit before trying again...";
                 await Task.Delay(10000);
                 return await SearchXboxAccountAsync();
             }
-            else
-            {
-                SearchAccount xboxAccountList = JsonConvert.DeserializeObject<SearchAccount>(result);
-                AppStatus = "Found " + xboxAccountList.Content.ProfileUsers.Length + " entries...";
 
-                return xboxAccountList;
+            SearchAccount xboxAccountList = JsonConvert.DeserializeObject<SearchAccount>(result);
+            if (xboxAccountList?.Content?.ProfileUsers is not { Length: > 0 })
+            {
+                mainLogger.Debug("The Xbox account was not found (the search response had no profile)");
+                return null;
             }
+
+            AppStatus = "Found " + xboxAccountList.Content.ProfileUsers.Length + " entries...";
+            return xboxAccountList;
         }
 
         /// <summary>  
@@ -1088,43 +1169,24 @@ namespace Xbox_Discord_Presence.ViewModels
         /// <returns>The <c>Presence</c> class of the requested account or profile</returns>  
         private async Task<Presence> GetPresenceAsync(SearchAccount accounts)
         {
-            Presence xboxPresence = new();
-            using HttpClient client = new();
+            if (!XboxApiResults.TryGetFirstProfile(accounts, out ProfileUser profile))
+            {
+                return null;
+            }
+
             try
             {
-                client.DefaultRequestHeaders.Add("X-Authorization", APIKey);
-                if (_userStore.User.Language == "Spanish")
-                {
-                    client.DefaultRequestHeaders.Add("Accept-Language", "es-AR");
-                }
-                else if (_userStore.User.Language == "English")
-                {
-                    client.DefaultRequestHeaders.Add("Accept-Language", "en-US");
-                }
-                string result = await client.GetStringAsync("https://api.xbl.io/v2/presence/" + accounts.Content.ProfileUsers[0].Id);
-                xboxPresence = JsonConvert.DeserializeObject<Presence>(result);
-
+                string result = await GetApiStringAsync("/v2/presence/" + profile.Id, _userStore.User.Language);
                 AppStatus = "Got presence!";
+                return JsonConvert.DeserializeObject<Presence>(result);
             }
             catch (Exception e)
             {
                 mainLogger.Fatal("Handled exception occurred! Happened while getting presence from account (" + Gamertag + ") ", e);
-                if (e is NullReferenceException)
-                {
-                    Debug.WriteLine(e.Message);
-                }
-                else
-                {
-                    Dialog dialog = new()
-                    {
-                        Title = "Error!",
-                        Description = "There was an error while trying to connect to the API! " + e.Message
-                    };
-                    AppStatus = "Go back and try again";
-                    _dialogStore.ShowDialog(dialog);
-                }
+                lastApiFailure = e;
+                AppStatus = "Could not get presence!";
+                return null;
             }
-            return xboxPresence;
         }
 
         /// <summary>  
@@ -1313,19 +1375,9 @@ namespace Xbox_Discord_Presence.ViewModels
         {
             AppStatus = "Getting game info from API";
             GameInfo gameInfo = new();
-            using HttpClient client = new();
             try
             {
-                client.DefaultRequestHeaders.Add("X-Authorization", APIKey);
-                if (_userStore.User.Language == "Spanish")
-                {
-                    client.DefaultRequestHeaders.Add("Accept-Language", "es-AR");
-                }
-                else if (_userStore.User.Language == "English")
-                {
-                    client.DefaultRequestHeaders.Add("Accept-Language", "en-US");
-                }
-                string result = await client.GetStringAsync("https://api.xbl.io/v2/marketplace/title/" + titleID);
+                string result = await GetApiStringAsync("/v2/marketplace/title/" + titleID, _userStore.User.Language);
                 gameInfo = JsonConvert.DeserializeObject<GameInfo>(result);
 
                 AppStatus = "Got game info!";
