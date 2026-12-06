@@ -14,6 +14,39 @@ namespace XboxDiscordPresence.Tests
     /// </summary>
     public class ApiRequestPolicyTests
     {
+        [Theory]
+        [InlineData("force", true)]
+        [InlineData("FORCE", true)]
+        [InlineData(" Force ", true)]
+        [InlineData(null, false)]
+        [InlineData("", false)]
+        [InlineData("1", false)]
+        [InlineData("true", false)]
+        [InlineData("auto", false)]
+        public void ForceSwitch_OnlyAcceptsForce(string value, bool expected)
+        {
+            Assert.Equal(expected, ApiRequestPolicy.IsForceRequested(value));
+        }
+
+        [Fact]
+        public void Forced_StartsOnTheBridgeWithoutADirectAttempt()
+        {
+            Assert.True(ApiRequestPolicy.ShouldBeginWithBridge(bridgeEnabled: true, bridgeAvailable: true, forced: true));
+        }
+
+        [Fact]
+        public void Unset_NeverStartsOnTheBridge()
+        {
+            Assert.False(ApiRequestPolicy.ShouldBeginWithBridge(bridgeEnabled: true, bridgeAvailable: true, forced: false));
+        }
+
+        [Fact]
+        public void Forced_StillRespectsTheSettingAndAMissingHelper()
+        {
+            Assert.False(ApiRequestPolicy.ShouldBeginWithBridge(bridgeEnabled: false, bridgeAvailable: true, forced: true));
+            Assert.False(ApiRequestPolicy.ShouldBeginWithBridge(bridgeEnabled: true, bridgeAvailable: false, forced: true));
+        }
+
         [Fact]
         public void DirectConnection_IsUsedWhileNothingHasFailed()
         {

@@ -42,6 +42,33 @@ namespace XboxDiscordPresence.Tests
         }
 
         [Fact]
+        public void ClientReadsTheForceSwitchFromTheEnvironmentOnlyWhenSet()
+        {
+            string original = Environment.GetEnvironmentVariable(ApiRequestPolicy.BridgeModeVariable);
+            try
+            {
+                Environment.SetEnvironmentVariable(ApiRequestPolicy.BridgeModeVariable, "force");
+                using (XboxApiClient forced = new(() => true, _ => { }))
+                {
+                    Assert.True(forced.IsForced);
+                }
+
+                Environment.SetEnvironmentVariable(ApiRequestPolicy.BridgeModeVariable, null);
+                using (XboxApiClient normal = new(() => true, _ => { }))
+                {
+                    // Unset: the direct connection is still tried first, so a working direct path never touches the bridge.
+                    Assert.False(normal.IsForced);
+                    Assert.False(normal.IsBridged);
+                    Assert.Equal(ApiRoute.Direct, ApiRequestPolicy.RouteFor(bridgeEnabled: true, bridgeAvailable: true, alreadyBridged: false));
+                }
+            }
+            finally
+            {
+                Environment.SetEnvironmentVariable(ApiRequestPolicy.BridgeModeVariable, original);
+            }
+        }
+
+        [Fact]
         public void ApiClientStartsWithNoBridge()
         {
             using XboxApiClient client = new(() => true, _ => { });

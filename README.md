@@ -38,6 +38,19 @@ What it does and does not do:
 - If TLS 1.2 works (for example on Windows 11), the helper is never started.
 - Settings has a "Use the local bridge when this PC cannot use TLS 1.3" switch. Turn it off and the app connects directly, reporting the TLS error if there is one.
 
+### Checking the bridge on a PC that already has TLS 1.3 (Windows 11)
+
+Windows 11 connects directly, so the bridge never runs on its own. `XRP_BRIDGE=force` is a diagnostic switch that skips the direct attempt and sends the Xbox API calls through the helper as if the TLS version had been refused. Unset, it changes nothing.
+
+1. Close the app. In the folder that contains it, open a command prompt, run `set XRP_BRIDGE=force`, then start the app **from that same window** with `"Xbox Discord Presence.exe"`. In PowerShell: `$env:XRP_BRIDGE="force"; .\"Xbox Discord Presence.exe"`.
+2. Enter your Gamertag and API key and press Start. Expect the `Using the local bridge` dialog naming `http://127.0.0.1:<port>`, and Discord presence updating normally afterwards.
+3. The helper's line is forwarded to `C:\Logs\XboxDiscordPresence_main.log`. Look for `Bridge: bridge GET /v2/presence/... tls1.3`. The `tls1.3` is the version negotiated with `api.xbl.io`, so it proves the connection did not fall back to 1.2.
+4. To check the helper by itself, run `xbl-bridge.exe` (it prints `LISTENING http://127.0.0.1:<port>`), then `curl.exe -i -H "X-Authorization: dummy" http://127.0.0.1:<port>/v2/presence/1`. A `401` from xbl.io plus `bridge GET /v2/presence/1 tls1.3` on its stderr proves the transport; no real API key is needed for that.
+
+### Checking the real failure path on Windows 10
+
+Make sure `XRP_BRIDGE` is not set, run the app on Windows 10 and press Start. The direct attempt fails with the `ProtocolVersion` alert, the bridge starts on its own, that call is retried once through it and succeeds: same `Using the local bridge` dialog, same `tls1.3` line in the log, and no failed-lookup error.
+
 Building the helper needs Go 1.21+ and happens automatically during `dotnet build`; without Go the app still builds and runs, just without the bridge.
 
 

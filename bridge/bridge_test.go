@@ -221,6 +221,35 @@ func TestNegotiatesTLS13(t *testing.T) {
 	}
 }
 
+// The request log reports the version the helper actually negotiated upstream. That
+// line is how a Windows 11 run proves the bridge really used TLS 1.3 instead of
+// falling back to 1.2, so it is checked against a 1.3-only server.
+func TestLogReportsNegotiatedTLSVersion(t *testing.T) {
+	var logs bytes.Buffer
+	logWriter = &logs
+	t.Cleanup(func() { logWriter = os.Stderr })
+
+	upstream := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte("ok"))
+	}))
+	upstream.TLS = &tls.Config{MinVersion: tls.VersionTLS13, MaxVersion: tls.VersionTLS13}
+	upstream.StartTLS()
+	defer upstream.Close()
+	trust(t, upstream)
+
+	front := newFront(t, upstream)
+	response, err := front.Client().Get(front.URL + "/v2/presence/42")
+	if err != nil {
+		t.Fatalf("request through bridge: %v", err)
+	}
+	defer response.Body.Close()
+	_, _ = io.Copy(io.Discard, response.Body)
+
+	if !strings.Contains(logs.String(), "GET /v2/presence/42 tls1.3") {
+		t.Fatalf("log = %q, want the negotiated TLS 1.3 version", logs.String())
+	}
+}
+
 func TestAPIKeyIsNeverLogged(t *testing.T) {
 	var logs bytes.Buffer
 	logWriter = &logs

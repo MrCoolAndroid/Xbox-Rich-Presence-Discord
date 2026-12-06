@@ -112,9 +112,6 @@ func (b *bridge) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		path = "/"
 	}
 
-	// Method and path only. Header values include the API key and are never logged.
-	b.logger.Printf("%s %s", r.Method, path)
-
 	upstream := *b.target
 	upstream.Path = singleJoiningSlash(b.target.Path, path)
 	upstream.RawQuery = r.URL.RawQuery
@@ -132,14 +129,40 @@ func (b *bridge) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		// The error text can carry the URL (gamertag) but never the key; keep it
 		// out of the response regardless and leave the detail to the app's log.
+		b.logger.Printf("%s %s failed", r.Method, path)
 		http.Error(w, "bridge: could not reach the Xbox API", http.StatusBadGateway)
 		return
 	}
 	defer response.Body.Close()
 
+	// Method, path and the TLS version actually negotiated with the origin: that
+	// version is the reason this helper exists, and it is how a run proves the
+	// connection really used 1.3. Header values (the API key) are never logged.
+	b.logger.Printf("%s %s %s", r.Method, path, tlsVersionLabel(response.TLS))
+
 	copyHeaders(w.Header(), response.Header)
 	w.WriteHeader(response.StatusCode)
 	streamBody(w, response.Body)
+}
+
+// tlsVersionLabel names the version negotiated upstream, for the request log.
+func tlsVersionLabel(connection *tls.ConnectionState) string {
+	if connection == nil {
+		return "no-tls"
+	}
+
+	switch connection.Version {
+	case tls.VersionTLS13:
+		return "tls1.3"
+	case tls.VersionTLS12:
+		return "tls1.2"
+	case tls.VersionTLS11:
+		return "tls1.1"
+	case tls.VersionTLS10:
+		return "tls1.0"
+	default:
+		return fmt.Sprintf("tls0x%04x", connection.Version)
+	}
 }
 
 // streamBody copies the response through in small chunks, flushing each one so

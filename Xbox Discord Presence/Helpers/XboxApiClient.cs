@@ -26,7 +26,16 @@ namespace Xbox_Discord_Presence.Helpers
             _bridgeEnabled = bridgeEnabled ?? throw new ArgumentNullException(nameof(bridgeEnabled));
             _log = log;
             _bridge = new LocalBridgeProcess(log);
+
+            IsForced = ApiRequestPolicy.IsForceRequested(Environment.GetEnvironmentVariable(ApiRequestPolicy.BridgeModeVariable));
+            if (IsForced)
+            {
+                _log?.Invoke("XRP_BRIDGE=force: sending Xbox API calls through the local bridge");
+            }
         }
+
+        /// <summary>True when the diagnostic force switch asked for the bridge regardless of the direct connection.</summary>
+        public bool IsForced { get; }
 
         /// <summary>True once requests have been switched to the loopback bridge.</summary>
         public bool IsBridged { get; private set; }
@@ -42,6 +51,15 @@ namespace Xbox_Discord_Presence.Helpers
 
         public async Task<string> GetStringAsync(string path, string apiKey, string language)
         {
+            if (!IsBridged && ApiRequestPolicy.ShouldBeginWithBridge(_bridgeEnabled(), LocalBridgeProcess.IsAvailable, IsForced))
+            {
+                // The diagnostic switch behaves like a TLS version failure: bridge first, no direct attempt.
+                if (!await ActivateBridgeAsync())
+                {
+                    _log?.Invoke("XRP_BRIDGE=force was set but the local bridge could not start, using the direct connection");
+                }
+            }
+
             if (IsBridged)
             {
                 return await SendAsync(_bridged, _bridge.BaseAddress, path, apiKey, language);

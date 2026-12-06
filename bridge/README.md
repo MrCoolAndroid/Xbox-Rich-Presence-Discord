@@ -12,8 +12,9 @@ xbl-bridge.exe [-listen 127.0.0.1:0] [-target https://api.xbl.io]
 - Forwards method, path, query, headers (including `X-Authorization`) and streams bodies both ways.
 - Rejects absolute-form request URIs (a client asking for another host) with 400, and non-loopback
   clients with 403, so only the configured origin is reachable.
-- Logs one `METHOD path` line per request to stderr. Header values, including the API key, are never
-  logged.
+- Logs one `METHOD path <version>` line per request to stderr, where `<version>` is the TLS version
+  actually negotiated with the origin (`tls1.3`, `tls1.2`, …) or `failed`. Header values, including the
+  API key, are never logged.
 - Exits on SIGINT/SIGTERM or when stdin closes, so it dies with the app that started it.
 
 Standard library only. Build with:
