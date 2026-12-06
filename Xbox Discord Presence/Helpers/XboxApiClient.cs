@@ -15,17 +15,19 @@ namespace Xbox_Discord_Presence.Helpers
         public const string ApiOrigin = "https://api.xbl.io";
 
         private readonly Func<bool> _bridgeEnabled;
+        private readonly Func<bool> _bridgeAvailable;
         private readonly Action<string> _log;
         private readonly LocalBridgeProcess _bridge;
         private readonly HttpClient _direct = new();
         private readonly HttpClient _bridged = new(new HttpClientHandler { UseProxy = false });
         private int _bridgeNoticePending;
 
-        public XboxApiClient(Func<bool> bridgeEnabled, Action<string> log)
+        public XboxApiClient(Func<bool> bridgeEnabled, Action<string> log, string bridgePath = null)
         {
             _bridgeEnabled = bridgeEnabled ?? throw new ArgumentNullException(nameof(bridgeEnabled));
             _log = log;
-            _bridge = new LocalBridgeProcess(log);
+            _bridge = new LocalBridgeProcess(log, bridgePath);
+            _bridgeAvailable = () => LocalBridgeProcess.IsAvailable(bridgePath);
 
             IsForced = ApiRequestPolicy.IsForceRequested(Environment.GetEnvironmentVariable(ApiRequestPolicy.BridgeModeVariable));
             if (IsForced)
@@ -51,7 +53,7 @@ namespace Xbox_Discord_Presence.Helpers
 
         public async Task<string> GetStringAsync(string path, string apiKey, string language)
         {
-            if (!IsBridged && ApiRequestPolicy.ShouldBeginWithBridge(_bridgeEnabled(), LocalBridgeProcess.IsAvailable, IsForced))
+            if (!IsBridged && ApiRequestPolicy.ShouldBeginWithBridge(_bridgeEnabled(), _bridgeAvailable(), IsForced))
             {
                 // The diagnostic switch behaves like a TLS version failure: bridge first, no direct attempt.
                 if (!await ActivateBridgeAsync())
@@ -69,7 +71,7 @@ namespace Xbox_Discord_Presence.Helpers
             {
                 return await SendAsync(_direct, ApiOrigin, path, apiKey, language);
             }
-            catch (Exception failure) when (ApiRequestPolicy.ShouldRetryThroughBridge(_bridgeEnabled(), LocalBridgeProcess.IsAvailable, IsBridged, failure))
+            catch (Exception failure) when (ApiRequestPolicy.ShouldRetryThroughBridge(_bridgeEnabled(), _bridgeAvailable(), IsBridged, failure))
             {
                 _log?.Invoke("api.xbl.io refused the TLS handshake this PC offered, retrying once through the local bridge");
                 if (!await ActivateBridgeAsync())

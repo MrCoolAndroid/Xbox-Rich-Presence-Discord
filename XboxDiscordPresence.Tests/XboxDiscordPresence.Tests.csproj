@@ -21,6 +21,7 @@
   -->
   <ItemGroup>
     <Compile Include="..\Xbox Discord Presence\Helpers\ApiRequestPolicy.cs" Link="Linked\ApiRequestPolicy.cs" />
+    <Compile Include="..\Xbox Discord Presence\Helpers\BridgeBinary.cs" Link="Linked\BridgeBinary.cs" />
     <Compile Include="..\Xbox Discord Presence\Helpers\LocalBridgeProcess.cs" Link="Linked\LocalBridgeProcess.cs" />
     <Compile Include="..\Xbox Discord Presence\Helpers\XboxApiClient.cs" Link="Linked\XboxApiClient.cs" />
     <Compile Include="..\Xbox Discord Presence\Helpers\XboxApiResults.cs" Link="Linked\XboxApiResults.cs" />

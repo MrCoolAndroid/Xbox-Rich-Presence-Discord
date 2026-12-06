@@ -35,7 +35,7 @@ namespace Xbox_Discord_Presence
             UserStore userStore = new();
             CustomDialog customDialog = new();
             SettingsHelper settingsHelper = new(dialogStore, mainLogger);
-            apiClient = new XboxApiClient(() => settingsHelper.Settings.TlsBridge, mainLogger.Debug);
+            apiClient = new XboxApiClient(() => settingsHelper.Settings.TlsBridge, mainLogger.Debug, settingsHelper.Settings.TlsBridgePath);
             navigationStore.CurrentViewModel = new MainScreenViewModel(navigationStore, dialogStore, userStore, deviceStore, mainLogger, themeStore, settingsHelper, apiClient);
 
             MainWindowViewModel mainWindowViewModel = new(DialogCoordinator.Instance, navigationStore, dialogStore, deviceStore, customDialog, themeStore, settingsHelper);

@@ -12,25 +12,39 @@ namespace Xbox_Discord_Presence.Helpers
     /// </summary>
     internal sealed class LocalBridgeProcess : IDisposable
     {
-        public const string ExecutableName = "xbl-bridge.exe";
-
         private const string ReadyPrefix = "LISTENING ";
         private static readonly TimeSpan StartTimeout = TimeSpan.FromSeconds(10);
 
+        private static byte[] embeddedCache;
+        private static bool embeddedLookedUp;
+
         private readonly Action<string> _log;
+        private readonly string _executablePath;
+        private readonly byte[] _embeddedBinary;
         private readonly string[] _extraArguments;
         private Process _process;
         private int _port;
 
-        public LocalBridgeProcess(Action<string> log, params string[] extraArguments)
+        /// <param name="executablePath">An explicit helper to use instead of the embedded copy.</param>
+        /// <param name="embeddedBinary">Expected bytes for the extracted copy; null reads them from the app.</param>
+        public LocalBridgeProcess(Action<string> log, string executablePath = null, byte[] embeddedBinary = null, params string[] extraArguments)
         {
             _log = log;
+            _executablePath = executablePath;
+            _embeddedBinary = embeddedBinary;
             _extraArguments = extraArguments ?? Array.Empty<string>();
         }
 
-        public static string ExecutablePath => Path.Combine(AppContext.BaseDirectory, ExecutableName);
+        /// <summary>True when the app carries the helper or one sits next to it, or an override points at one.</summary>
+        public static bool IsAvailable(string executablePath = null)
+        {
+            if (!string.IsNullOrWhiteSpace(executablePath))
+            {
+                return File.Exists(executablePath);
+            }
 
-        public static bool IsAvailable => File.Exists(ExecutablePath);
+            return HasEmbedded || File.Exists(Path.Combine(AppContext.BaseDirectory, BridgeBinary.FileName));
+        }
 
         public bool IsRunning => _process is { HasExited: false };
 
@@ -48,14 +62,15 @@ namespace Xbox_Discord_Presence.Helpers
                 return null;
             }
 
-            if (!IsAvailable)
+            string executable = ResolveExecutable(out string resolveError);
+            if (executable is null)
             {
-                return ExecutableName + " is not next to the app";
+                return resolveError;
             }
 
             Process process = new()
             {
-                StartInfo = new ProcessStartInfo(ExecutablePath)
+                StartInfo = new ProcessStartInfo(executable)
                 {
                     UseShellExecute = false,
                     CreateNoWindow = true,
@@ -136,6 +151,57 @@ namespace Xbox_Discord_Presence.Helpers
         {
             Stop();
         }
+
+        /// <summary>
+        /// An explicit path wins, then the helper embedded in the app (extracted and verified), then a
+        /// helper next to the executable so folder builds keep working without extracting anything.
+        /// </summary>
+        private string ResolveExecutable(out string error)
+        {
+            error = null;
+
+            if (!string.IsNullOrWhiteSpace(_executablePath))
+            {
+                if (File.Exists(_executablePath))
+                {
+                    return _executablePath;
+                }
+
+                error = "the configured bridge path does not exist: " + _executablePath;
+                return null;
+            }
+
+            byte[] embedded = _embeddedBinary ?? Embedded;
+            if (embedded is not null)
+            {
+                return BridgeBinary.EnsureExtracted(BridgeBinary.DefaultDirectory, embedded, out error);
+            }
+
+            string beside = Path.Combine(AppContext.BaseDirectory, BridgeBinary.FileName);
+            if (File.Exists(beside))
+            {
+                return beside;
+            }
+
+            error = BridgeBinary.FileName + " is not embedded in the app and is not next to it";
+            return null;
+        }
+
+        private static byte[] Embedded
+        {
+            get
+            {
+                if (!embeddedLookedUp)
+                {
+                    embeddedCache = BridgeBinary.ReadEmbedded();
+                    embeddedLookedUp = true;
+                }
+
+                return embeddedCache;
+            }
+        }
+
+        private static bool HasEmbedded => Embedded is not null;
 
         private void Stop(Process process)
         {

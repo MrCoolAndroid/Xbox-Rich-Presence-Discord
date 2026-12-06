@@ -15,8 +15,8 @@ namespace XboxDiscordPresence.Tests
         [Fact]
         public async Task BridgeReportsALoopbackPortAndStops()
         {
-            Assert.True(LocalBridgeProcess.IsAvailable,
-                LocalBridgeProcess.ExecutableName + " was not found next to the test binaries; build the bridge first.");
+            Assert.True(LocalBridgeProcess.IsAvailable(),
+                BridgeBinary.FileName + " is not available; build the bridge first.");
 
             LocalBridgeProcess bridge = new(_ => { });
             try
