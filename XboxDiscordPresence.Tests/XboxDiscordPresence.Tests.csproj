@@ -22,10 +22,12 @@
   <ItemGroup>
     <Compile Include="..\Xbox Discord Presence\Helpers\ApiRequestPolicy.cs" Link="Linked\ApiRequestPolicy.cs" />
     <Compile Include="..\Xbox Discord Presence\Helpers\BridgeBinary.cs" Link="Linked\BridgeBinary.cs" />
+    <Compile Include="..\Xbox Discord Presence\Helpers\DeviceSelection.cs" Link="Linked\DeviceSelection.cs" />
     <Compile Include="..\Xbox Discord Presence\Helpers\LocalBridgeProcess.cs" Link="Linked\LocalBridgeProcess.cs" />
     <Compile Include="..\Xbox Discord Presence\Helpers\XboxApiClient.cs" Link="Linked\XboxApiClient.cs" />
     <Compile Include="..\Xbox Discord Presence\Helpers\XboxApiResults.cs" Link="Linked\XboxApiResults.cs" />
     <Compile Include="..\Xbox Discord Presence\Models\Presence.cs" Link="Linked\Presence.cs" />
+    <Compile Include="..\Xbox Discord Presence\Models\Settings.cs" Link="Linked\Settings.cs" />
     <Compile Include="..\Xbox Discord Presence\Models\SearchAccount.cs" Link="Linked\SearchAccount.cs" />
   </ItemGroup>
 

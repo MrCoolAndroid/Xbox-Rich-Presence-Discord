@@ -9,7 +9,7 @@
              xmlns:viewmodels="clr-namespace:Xbox_Discord_Presence.ViewModels" 
              xmlns:Dialog="clr-namespace:MahApps.Metro.Controls.Dialogs;assembly=MahApps.Metro">
     <StackPanel>
-        <ComboBox SelectedItem="{Binding SelectedDevice}" ItemsSource="{Binding DevicesList}" SelectedIndex="1" MaxWidth="250" Margin="0, 5, 0, 20"/>
+        <ComboBox SelectedItem="{Binding SelectedDevice}" ItemsSource="{Binding DevicesList}" SelectedIndex="0" MaxWidth="250" Margin="0, 5, 0, 20"/>
         <Button Command="{Binding SelectDevice}" MaxWidth="100" Style="{StaticResource MahApps.Styles.Button.Square}" Content="Select" Margin="0, 0, 0, 5"/>
     </StackPanel>
 </UserControl>

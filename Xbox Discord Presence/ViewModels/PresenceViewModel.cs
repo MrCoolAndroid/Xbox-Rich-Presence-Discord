@@ -47,6 +47,7 @@ namespace Xbox_Discord_Presence.ViewModels
         private readonly SettingsHelper _settingsHelper;
         private readonly XboxApiClient _apiClient;
         private bool isRunning;
+        private int offlineDeviceWaits;
         private Exception lastApiFailure;
 
         private string gamertag;
@@ -533,34 +534,70 @@ namespace Xbox_Discord_Presence.ViewModels
                             };
                             _dialogStore.ShowDialog(dialog);
                         }
-                        if (_settingsHelper.Settings.QuietMode)
+                        if (!_settingsHelper.Settings.QuietMode)
                         {
-                            if (_deviceStore.Devices.Contains(_settingsHelper.Settings.Device))
+                            if (_deviceStore.Devices.Count == 0)
                             {
-                                LoadDevice(_settingsHelper.Settings.Device);
+                                ShowNoOnlineDevice();
                             }
                             else
                             {
-                                mainLogger.Info("The device specified in the settings.json file was not found online, retrying again until it becomes online...");
-                                AppStatus = "The specified device was not found online, retrying again until it becomes online...";
-                                if (_userStore.User.IsLimitedTo150)
-                                {
-                                    await Task.Delay(30000);
-                                }
-                                else
-                                {
-                                    await Task.Delay(10000);
-                                }
-                                LoadData(_userStore.User);
+                                _deviceStore.RequestDevice();
                             }
                         }
                         else
                         {
-                            _deviceStore.RequestDevice();
+                            switch (DeviceSelection.Decide(_deviceStore.Devices, _settingsHelper.Settings.Device))
+                            {
+                                case DeviceChoice.UseSaved:
+                                    offlineDeviceWaits = 0;
+                                    LoadDevice(_settingsHelper.Settings.Device);
+                                    break;
+                                case DeviceChoice.AskUser:
+                                    // A replaced console or a stale id is not a console that is off: waiting for it
+                                    // to come online can never succeed, so ask which device to use instead.
+                                    offlineDeviceWaits = 0;
+                                    mainLogger.Info("The device " + _settingsHelper.Settings.Device + " is not in your account's device list, asking which device to use");
+                                    AppStatus = "The saved device is not on your account, choose the one to use";
+                                    _deviceStore.RequestDevice();
+                                    break;
+                                default:
+                                    if (offlineDeviceWaits >= DeviceSelection.MaxOfflineRetries)
+                                    {
+                                        mainLogger.Info("No device from the account came online after " + DeviceSelection.MaxOfflineRetries + " checks, stopping the retries");
+                                        ShowNoOnlineDevice();
+                                        break;
+                                    }
+                                    offlineDeviceWaits++;
+                                    mainLogger.Info("The device specified in the settings.json file was not found online, retrying again until it becomes online (" + offlineDeviceWaits + "/" + DeviceSelection.MaxOfflineRetries + ")...");
+                                    AppStatus = "The specified device was not found online, retrying again until it becomes online...";
+                                    if (_userStore.User.IsLimitedTo150)
+                                    {
+                                        await Task.Delay(30000);
+                                    }
+                                    else
+                                    {
+                                        await Task.Delay(10000);
+                                    }
+                                    LoadData(_userStore.User);
+                                    break;
+                            }
                         }
                     }
                 }
             }
+        }
+
+        private void ShowNoOnlineDevice()
+        {
+            // Quiet mode suppresses message dialogs, so the status line has to carry the instruction too.
+            AppStatus = "No device from your account is online. Turn the console on, then go back and try again";
+            Dialog dialog = new()
+            {
+                Title = "No device online",
+                Description = DeviceSelection.DescribeNoOnlineConsole()
+            };
+            _dialogStore.ShowDialog(dialog);
         }
 
         private async void LoadDevice(string obj)
@@ -577,8 +614,7 @@ namespace Xbox_Discord_Presence.ViewModels
             {
                 AppStatus = "Device selected!";
                 mainLogger.Debug("The device " + SelectedDevice + " was selected");
-                _settingsHelper.Settings.Device = SelectedDevice;
-                _settingsHelper.WriteSettings();
+                DeviceSelection.SaveChoice(_settingsHelper.Settings, _settingsHelper.WriteSettings, SelectedDevice);
                 switch (SelectedDevice)
                 {
                     case "XboxOne":
