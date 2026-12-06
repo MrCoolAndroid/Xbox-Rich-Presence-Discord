@@ -99,6 +99,32 @@ namespace XboxDiscordPresence.Tests
         }
 
         [Fact]
+        public void RefusedLocalProxy_IsNamedAsAProxy()
+        {
+            string text = XboxApiResults.DescribeFailure(
+                new HttpRequestException(
+                    "No connection could be made because the target machine actively refused it. (127.0.0.1:8888)",
+                    new SocketException((int)SocketError.ConnectionRefused)),
+                whileSearching: true);
+
+            Assert.Contains("127.0.0.1:8888", text);
+            Assert.Contains("proxy", text, StringComparison.OrdinalIgnoreCase);
+            Assert.Contains("Proxy", text);
+            Assert.DoesNotContain("antivirus", text, StringComparison.OrdinalIgnoreCase);
+        }
+
+        [Fact]
+        public void RefusedConnectionWithoutAProxy_StaysGeneric()
+        {
+            string text = XboxApiResults.DescribeFailure(
+                new HttpRequestException("Connection refused", new SocketException((int)SocketError.ConnectionRefused)),
+                whileSearching: true);
+
+            Assert.Contains("Could not reach api.xbl.io", text);
+            Assert.DoesNotContain("proxy at", text);
+        }
+
+        [Fact]
         public void NoConnectivity_IsNotBlamedOnTls()
         {
             string text = XboxApiResults.DescribeFailure(

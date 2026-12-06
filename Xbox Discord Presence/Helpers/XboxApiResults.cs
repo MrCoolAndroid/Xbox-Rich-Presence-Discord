@@ -4,6 +4,7 @@ using System.Net;
 using System.Net.Http;
 using System.Net.Sockets;
 using System.Security.Authentication;
+using System.Text.RegularExpressions;
 using Xbox_Discord_Presence.Models;
 
 namespace Xbox_Discord_Presence.Helpers
@@ -15,6 +16,7 @@ namespace Xbox_Discord_Presence.Helpers
     /// </summary>
     internal static class XboxApiResults
     {
+        private static readonly Regex LoopbackEndpoint = new(@"\b(?:127\.0\.0\.1|localhost|\[::1\]):\d+", RegexOptions.IgnoreCase);
         /// <summary>
         /// Gets the first profile of a search response, or false when the search failed and left no usable account.
         /// </summary>
@@ -79,6 +81,14 @@ namespace Xbox_Discord_Presence.Helpers
                      + "The service may be down; try again in a few minutes.";
             }
 
+            if (TryFindLocalProxy(exception, out string proxyEndpoint))
+            {
+                return "A local proxy at " + proxyEndpoint + " refused the connection while trying to " + action + ". "
+                     + "A proxy is configured on this PC but nothing is listening there, usually mitmproxy or Fiddler left over from "
+                     + "forwarding the connection by hand. Close it and turn off the proxy in Windows Settings > Network & Internet > Proxy, "
+                     + "then try again.";
+            }
+
             if (ApiRequestPolicy.IsTlsVersionFailure(exception))
             {
                 return "This PC could not make the secure (TLS) connection api.xbl.io now requires, so the app could not " + action + ". "
@@ -110,6 +120,33 @@ namespace Xbox_Discord_Presence.Helpers
                 : exception.GetType().Name + ": " + exception.Message;
 
             return "Could not " + action + ": " + detail;
+        }
+
+        /// <summary>
+        /// A refused connection to a loopback address is a local proxy (mitmproxy, Fiddler) that is
+        /// configured or running but not listening, not a network or antivirus problem.
+        /// </summary>
+        private static bool TryFindLocalProxy(Exception exception, out string endpoint)
+        {
+            endpoint = null;
+
+            SocketException socket = Find<SocketException>(exception);
+            if (socket is null || socket.SocketErrorCode != SocketError.ConnectionRefused)
+            {
+                return false;
+            }
+
+            for (Exception current = exception; current is not null; current = current.InnerException)
+            {
+                Match match = LoopbackEndpoint.Match(current.Message ?? string.Empty);
+                if (match.Success)
+                {
+                    endpoint = match.Value;
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         private static bool IsCertificateFailure(Exception exception)

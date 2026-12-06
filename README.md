@@ -31,6 +31,8 @@
 
 To keep Windows 10 working, the app carries `xbl-bridge.exe` inside itself: a small helper (Go, about 6 MB) with its own TLS implementation. When a request fails because this PC cannot offer TLS 1.3, the app unpacks the helper to `%LOCALAPPDATA%\XboxDiscordPresence\bridge` on first use (verifying it against the copy inside the app), starts it, and the helper listens on `127.0.0.1` on a free port. The app sends its Xbox API requests through it, and the helper re-encrypts them and talks to `api.xbl.io` with TLS 1.3. Nothing has to sit next to the app.
 
+A TLS version failure means a `ProtocolVersion` alert, or the Windows results `0x80090326` (`SEC_E_ILLEGAL_MESSAGE`) and `0x80090302` (`SEC_E_UNSUPPORTED_FUNCTION`). Certificate errors, timeouts, DNS failures and refused connections never start it.
+
 What it does and does not do:
 
 - Only `api.xbl.io` is forwarded, only from the app on the same machine. No certificate is installed, no other traffic is touched, nothing is sent anywhere else.

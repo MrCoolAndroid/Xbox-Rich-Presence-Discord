@@ -27,8 +27,12 @@ namespace Xbox_Discord_Presence.Helpers
 
         public const string ForceValue = "force";
 
-        // SEC_E_ILLEGAL_MESSAGE: what Schannel reports for a TLS alert it cannot act on.
+        // Schannel results that mean "this Windows cannot negotiate a TLS version the server accepts".
+        // SEC_E_ILLEGAL_MESSAGE is the peer's alert it could not act on (usually ProtocolVersion);
+        // SEC_E_UNSUPPORTED_FUNCTION is what Windows 10 reports when TLS 1.3 is requested and the OS
+        // has no support for it. Certificate codes (0x800B0109, 0x80090325, ...) must never match.
         private const int SecEIllegalMessage = unchecked((int)0x80090326);
+        private const int SecEUnsupportedFunction = unchecked((int)0x80090302);
 
         public static ApiRoute RouteFor(bool bridgeEnabled, bool bridgeAvailable, bool alreadyBridged)
         {
@@ -54,17 +58,25 @@ namespace Xbox_Discord_Presence.Helpers
 
         /// <summary>
         /// True only for "the TLS version you offered is not accepted", never for a certificate problem,
-        /// a timeout or an HTTP status: those would fail through the bridge as well.
+        /// a timeout or an HTTP status: those would fail through the bridge as well. Matches the HRESULT
+        /// through the whole inner-exception chain, because the message text is localized and the code
+        /// differs between Windows builds (0x80090326 on one, 0x80090302 on the tester's Windows 10).
         /// </summary>
         public static bool IsTlsVersionFailure(Exception failure)
         {
             for (Exception current = failure; current is not null; current = current.InnerException)
             {
-                if (current is Win32Exception win32 && win32.NativeErrorCode == SecEIllegalMessage)
+                if (IsTlsVersionHResult(current.HResult))
                 {
                     return true;
                 }
 
+                if (current is Win32Exception win32 && IsTlsVersionHResult(win32.NativeErrorCode))
+                {
+                    return true;
+                }
+
+                // Some builds name the alert without a code we recognise, so the name still counts.
                 if (current is AuthenticationException && MentionsProtocolVersion(current.Message))
                 {
                     return true;
@@ -72,6 +84,11 @@ namespace Xbox_Discord_Presence.Helpers
             }
 
             return false;
+        }
+
+        private static bool IsTlsVersionHResult(int hresult)
+        {
+            return hresult == SecEIllegalMessage || hresult == SecEUnsupportedFunction;
         }
 
         private static bool MentionsProtocolVersion(string message)

@@ -99,6 +99,58 @@ namespace XboxDiscordPresence.Tests
         }
 
         [Fact]
+        public void TesterTlsFailure_WithUnsupportedFunction_RetriesThroughTheBridge()
+        {
+            // The exact chain from the Windows 10 tester's log at 22:59: no ProtocolVersion alert is
+            // named, and the code is SEC_E_UNSUPPORTED_FUNCTION rather than SEC_E_ILLEGAL_MESSAGE.
+            Exception failure = new HttpRequestException(
+                "The SSL connection could not be established, see inner exception.",
+                new AuthenticationException(
+                    "Authentication failed, see inner exception.",
+                    new Win32Exception(unchecked((int)0x80090302))));
+
+            Assert.True(ApiRequestPolicy.IsTlsVersionFailure(failure));
+            Assert.True(ApiRequestPolicy.ShouldRetryThroughBridge(true, true, false, failure));
+        }
+
+        [Fact]
+        public void UnsupportedFunction_DeepInsideTheChain_StillRetries()
+        {
+            Exception failure = new HttpRequestException(
+                "outer",
+                new InvalidOperationException(
+                    "middle",
+                    new Win32Exception(unchecked((int)0x80090302))));
+
+            Assert.True(ApiRequestPolicy.ShouldRetryThroughBridge(true, true, false, failure));
+        }
+
+        [Fact]
+        public void TlsVersionHResult_MatchesWithoutAnyMessageText()
+        {
+            // Matched on the HRESULT, so a localized or empty message does not matter.
+            Assert.True(ApiRequestPolicy.IsTlsVersionFailure(
+                new HttpRequestException("x", new Win32Exception(unchecked((int)0x80090326)), null)));
+        }
+
+        [Theory]
+        [InlineData(unchecked((int)0x800B0109))] // CERT_E_UNTRUSTEDROOT
+        [InlineData(unchecked((int)0x800B0101))] // CERT_E_EXPIRED
+        [InlineData(unchecked((int)0x80090325))] // SEC_E_UNTRUSTED_ROOT
+        [InlineData(unchecked((int)0x80090322))] // SEC_E_WRONG_PRINCIPAL
+        public void CertificateFailures_DoNotStartTheBridge(int hresult)
+        {
+            Exception failure = new HttpRequestException(
+                "The SSL connection could not be established, see inner exception.",
+                new AuthenticationException(
+                    "Authentication failed, see inner exception.",
+                    new Win32Exception(hresult)));
+
+            Assert.False(ApiRequestPolicy.IsTlsVersionFailure(failure));
+            Assert.False(ApiRequestPolicy.ShouldRetryThroughBridge(true, true, false, failure));
+        }
+
+        [Fact]
         public void OtherFailures_NeverUseTheBridge()
         {
             Exception[] failures =
