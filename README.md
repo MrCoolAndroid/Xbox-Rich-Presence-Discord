@@ -25,6 +25,22 @@
 4. Press Start!
 
 
+## Windows 10 and TLS 1.3
+
+`api.xbl.io` only accepts TLS 1.3 connections. Windows 10's TLS stack (Schannel) has no TLS 1.3 at all, on every build including 22H2, so the app cannot connect directly from Windows 10. Windows 11 and Windows Server 2022 are not affected.
+
+To keep Windows 10 working, the release ships `xbl-bridge.exe` next to the app: a small helper (Go, about 6 MB) with its own TLS implementation. When a request fails because this PC cannot offer TLS 1.3, the app starts the helper, it listens on `127.0.0.1` on a free port, and the app sends its Xbox API requests through it; the helper re-encrypts them and talks to `api.xbl.io` with TLS 1.3.
+
+What it does and does not do:
+
+- Only `api.xbl.io` is forwarded, only from the app on the same machine. No certificate is installed, no other traffic is touched, nothing is sent anywhere else.
+- Your API key travels from the app to the helper on this PC, and from the helper to `api.xbl.io` over TLS. The helper never logs it.
+- If TLS 1.2 works (for example on Windows 11), the helper is never started.
+- Settings has a "Use the local bridge when this PC cannot use TLS 1.3" switch. Turn it off and the app connects directly, reporting the TLS error if there is one.
+
+Building the helper needs Go 1.21+ and happens automatically during `dotnet build`; without Go the app still builds and runs, just without the bridge.
+
+
 ## To-Do list
 - [ ] Show Xbox Live party
 - [ ] Multi-language Rich Presence

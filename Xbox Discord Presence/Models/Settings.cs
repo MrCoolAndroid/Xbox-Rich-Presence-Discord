@@ -34,5 +34,9 @@ namespace Xbox_Discord_Presence.Models
 
         [JsonProperty("QuietMode", NullValueHandling = NullValueHandling.Ignore)]
         public bool QuietMode { get; set; }
+
+        // On by default: it only ever runs after a TLS 1.3 failure, and Windows 10 needs it to reach the API at all.
+        [JsonProperty("TlsBridge", NullValueHandling = NullValueHandling.Ignore)]
+        public bool TlsBridge { get; set; } = true;
     }
 }

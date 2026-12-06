@@ -87,6 +87,20 @@ namespace Xbox_Discord_Presence.ViewModels
             }
         }
 
+        private bool tlsBridge;
+        public bool TlsBridge
+        {
+            get
+            {
+                return tlsBridge;
+            }
+            set
+            {
+                tlsBridge = value;
+                OnPropertyChanged(nameof(TlsBridge));
+            }
+        }
+
         private string appStatus;
         public string AppStatus
         {
@@ -124,6 +138,7 @@ namespace Xbox_Discord_Presence.ViewModels
             UseSettings = UserConfiguration.Default.UseSettings;
             IsQuiet = _settingsHelper.Settings.QuietMode;
             OfflineLookup = _settingsHelper.Settings.OfflineLookup;
+            TlsBridge = _settingsHelper.Settings.TlsBridge;
         }
 
         private void OnSettingsChanged(object sender, PropertyChangedEventArgs e)
@@ -144,6 +159,7 @@ namespace Xbox_Discord_Presence.ViewModels
                 {
                     IsQuiet = false;
                     OfflineLookup = false;
+                    TlsBridge = false;
                 }
             }
             if (e.PropertyName == nameof(IsQuiet) && UseSettings)
@@ -154,6 +170,11 @@ namespace Xbox_Discord_Presence.ViewModels
             if (e.PropertyName == nameof(OfflineLookup) && UseSettings)
             {
                 _settingsHelper.Settings.OfflineLookup = OfflineLookup;
+                _settingsHelper.WriteSettings();
+            }
+            if (e.PropertyName == nameof(TlsBridge) && UseSettings)
+            {
+                _settingsHelper.Settings.TlsBridge = TlsBridge;
                 _settingsHelper.WriteSettings();
             }
         }
